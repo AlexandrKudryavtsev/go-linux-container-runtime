@@ -78,6 +78,11 @@ func Child(args []string) {
 		os.Exit(1)
 	}
 
+	if err := syscall.Mount("", "/", "", syscall.MS_PRIVATE|syscall.MS_REC, ""); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
 	if err := syscall.Chroot("./rootfs"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -2,12 +2,52 @@
 
 ## Как запускать?
 
-Нужен любой Linux диструбив.
+Нужен Linux. На macOS можно использовать Lima.
 
-На MacOS удобно скачать `lima` через `brew` и взять дефолтный образ. Дальше достаточно:
+### 1. Подготовить rootfs
+
+На macOS, если установлен Docker:
 
 ```bash
-limactl shell default sh -lc 'go run ./cmd'
+bash ./scripts/prepare-rootfs.sh
+```
+
+После этого должна появиться директория `rootfs/`.
+
+### 2. Зайти в Lima
+
+```bash
+limactl shell default
+```
+
+### 3. Собрать бинарь внутри Lima
+
+```bash
+cd /Users/alexander/Development/go-training/go-linux-container-runtime
+go build -o /tmp/mycr ./cmd
+```
+
+Бинарь пишем в `/tmp`, потому что директория проекта в Lima может быть смонтирована read-only.
+
+### 4. Запустить контейнер
+
+```bash
+sudo /tmp/mycr run /bin/sh
+```
+
+Проверки внутри:
+
+```bash
+hostname
+ps aux
+ls /
+cat /etc/os-release
+```
+
+### 5. Запустить с memory limit
+
+```bash
+sudo /tmp/mycr run --memory 128m /bin/sh
 ```
 
 ## Что это такое?
