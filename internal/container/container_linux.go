@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+
+	"github.com/AlexandrKudryavtsev/go-linux-container-runtime/internal/cgroups"
 )
 
 func Run(args []string, memory string) {
@@ -23,8 +25,48 @@ func Run(args []string, memory string) {
 			syscall.CLONE_NEWNS,
 	}
 
-	if err := cmd.Run(); err != nil {
+	if memory == "" {
+		if err := cmd.Run(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+
+		return
+	}
+
+	cgroupName := fmt.Sprintf("go-linux-container-runtime-%d", os.Getpid())
+
+	cg, err := cgroups.New(cgroupName, memory)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	errStart := cmd.Start()
+	if errStart != nil {
+		if errCleanup := cg.Cleanup(); errCleanup != nil {
+			fmt.Fprintln(os.Stderr, errCleanup)
+			os.Exit(1)
+		}
+
+		fmt.Fprintln(os.Stderr, errStart)
+		os.Exit(1)
+	}
+
+	errAddProc := cg.AddProcess(cmd.Process.Pid)
+	errWait := cmd.Wait()
+	errCleanup := cg.Cleanup()
+
+	if errAddProc != nil {
+		fmt.Fprintln(os.Stderr, errAddProc)
+		os.Exit(1)
+	}
+	if errCleanup != nil {
+		fmt.Fprintln(os.Stderr, errCleanup)
+		os.Exit(1)
+	}
+	if errWait != nil {
+		fmt.Fprintln(os.Stderr, errWait)
 		os.Exit(1)
 	}
 }
