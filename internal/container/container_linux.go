@@ -11,7 +11,7 @@ import (
 	"github.com/AlexandrKudryavtsev/go-linux-container-runtime/internal/cgroups"
 )
 
-func Run(args []string, memory string) {
+func Run(args []string, memory string) error {
 	childArgs := append([]string{"child"}, args...)
 	cmd := exec.Command("/proc/self/exe", childArgs...)
 
@@ -27,30 +27,26 @@ func Run(args []string, memory string) {
 
 	if memory == "" {
 		if err := cmd.Run(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return err
 		}
 
-		return
+		return nil
 	}
 
 	cgroupName := fmt.Sprintf("go-linux-container-runtime-%d", os.Getpid())
 
 	cg, err := cgroups.New(cgroupName, memory)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	errStart := cmd.Start()
 	if errStart != nil {
 		if errCleanup := cg.Cleanup(); errCleanup != nil {
-			fmt.Fprintln(os.Stderr, errCleanup)
-			os.Exit(1)
+			return errCleanup
 		}
 
-		fmt.Fprintln(os.Stderr, errStart)
-		os.Exit(1)
+		return errStart
 	}
 
 	errAddProc := cg.AddProcess(cmd.Process.Pid)
@@ -58,44 +54,38 @@ func Run(args []string, memory string) {
 	errCleanup := cg.Cleanup()
 
 	if errAddProc != nil {
-		fmt.Fprintln(os.Stderr, errAddProc)
-		os.Exit(1)
+		return errAddProc
 	}
 	if errCleanup != nil {
-		fmt.Fprintln(os.Stderr, errCleanup)
-		os.Exit(1)
+		return errCleanup
 	}
 	if errWait != nil {
-		fmt.Fprintln(os.Stderr, errWait)
-		os.Exit(1)
+		return errWait
 	}
+
+	return nil
 }
 
-func Child(args []string) {
+func Child(args []string) error {
 	err := syscall.Sethostname([]byte("go-linux-container-runtime"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	if err := syscall.Mount("", "/", "", syscall.MS_PRIVATE|syscall.MS_REC, ""); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	if err := syscall.Chroot("./rootfs"); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	if err := syscall.Chdir("/"); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	if err := syscall.Mount("proc", "/proc", "proc", 0, ""); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 
 	cmd := exec.Command(args[0], args[1:]...)
@@ -109,13 +99,12 @@ func Child(args []string) {
 	unmountErr := syscall.Unmount("/proc", 0)
 
 	if unmountErr != nil {
-		fmt.Fprintln(os.Stderr, unmountErr)
-		os.Exit(1)
+		return unmountErr
 	}
 
 	if runErr != nil {
-		fmt.Fprintln(os.Stderr, runErr)
-		os.Exit(1)
+		return runErr
 	}
 
+	return nil
 }

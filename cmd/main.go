@@ -42,7 +42,10 @@ func handleRun(args []string) {
 		os.Exit(1)
 	}
 
-	container.Run(cmdArgs, *memory)
+	if err := container.Run(cmdArgs, *memory); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
 
 func handleChild(args []string) {
@@ -51,5 +54,8 @@ func handleChild(args []string) {
 		os.Exit(1)
 	}
 
-	container.Child(args)
+	if err := container.Child(args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

@@ -3,16 +3,15 @@
 package container
 
 import (
-	"fmt"
-	"os"
+	"errors"
 )
 
-func Run(args []string, memory string) {
-	fmt.Fprintln(os.Stderr, "linux only")
-	os.Exit(1)
+var ErrOnlyLinux = errors.New("only linux")
+
+func Run(args []string, memory string) error {
+	return ErrOnlyLinux
 }
 
-func Child(args []string) {
-	fmt.Fprintln(os.Stderr, "linux only")
-	os.Exit(1)
+func Child(args []string) error {
+	return ErrOnlyLinux
 }
